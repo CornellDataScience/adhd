@@ -12,6 +12,7 @@ Baseline for the Mamba-3 RAG assistant. Update this file when a step moves, and 
 
 ## Changelog
 
+- **2026-12-03** — First 443M code-adaptation run completed on Runpod RTX 4090 Secure Cloud. The starting checkpoint was verified as Mamba-3 SISO, not Mamba-2: `state-spaces/mamba3-siso-443m`, with `ssm_cfg.layer="Mamba3"`, `is_mimo=false`, `d_model=1024`, and 24 layers. Code perplexity on a 614k-token held-out slice fell from 52.08 to 27.25 after continued pretraining, so the checkpoint is meaningfully better at modeling code. The citation SFT learned citation format but not reliable explanations; do not treat the resulting answers as user-ready yet. Run details are in `mamba3/FINETUNE.md`.
 - **2026-11-09** — v2 rerank is implemented locally on `boss_ranker`. `retrieve()` rescores the top 20 hybrid hits with `Qwen/Qwen3-Reranker-0.6B`. `score` is the probability of yes, and `timing_ms.rerank` is that stage. Step 6 moves from 67% to 100%. Weighted total recomputed from the step table is 66.3%. Not on main.
 - **2026-11-08** — v1 hybrid retrieval is implemented locally on `boss_ranker`: in-process BM25 and exact cosine, up to 50 each, merged with reciprocal rank fusion (rank constant 60). `index/embed.py` fills `chunks.embedding` and `embedding_model` with `Qwen/Qwen3-Embedding-0.6B` (1024-d). Query text uses the instruction wrapper; documents are stored chunk text. Null embeddings stay on the keyword list. v2 rerank is not started. Step 5 moves from 25% to 80%. Step 6 moves from 33% to 67%. Weighted total recomputed from the step table is 61.4%. Not on main.
 - **2026-11-08** — v0 retrieval is implemented locally: in-process BM25 (`k1=1.2`, `b=0.75`) and the code tokenizer in `retrieval/`. `retrieve()` returns the retrieve contract; embed and rerank timings are 0. v1 hybrid and v2 rerank are not started. Step 6 moves from 8% to 33% (the lexical version only). Weighted total recomputed from the step table is 46.9%. Not on main.
@@ -19,13 +20,17 @@ Baseline for the Mamba-3 RAG assistant. Update this file when a step moves, and 
 - **2026-11-08** — Retrieval plan locked in `retrieval/README.md`. First version is Postgres `ts_rank`. BM25 is a later ranker on the same function. Then hybrid with reciprocal rank fusion (embedder still unset), then `cross-encoder/ms-marco-MiniLM-L-6-v2` over 20 candidates. Not implemented yet.
 - **2026-11-08** — Baseline. Mamba-3 can generate and ingest can write `chunks.jsonl`. Nothing retrieves those chunks and feeds them to Mamba-3. `rag_cli.py` is a separate keyword prototype that calls Mamba-130M, not Mamba-3.
 
+## Team update (Dec 3, 2026)
+
+The 443M Mamba-3 SISO checkpoint was code-adapted on the RTX 4090. Held-out code perplexity fell from 52.08 to 27.25. The checkpoint is now a credible base for citation SFT, but the first SFT data were too small to produce reliable explanations. The next dataset must be reviewed CDS explanations, not generated speech alone.
+
 ## Team update (Nov 9)
 
 `retrieve()` on `boss_ranker` now rescores its top 20 hybrid hits with `Qwen/Qwen3-Reranker-0.6B`. The returned score is that reranker's yes-probability. BM25 and cosine are the first stage. This is local, not on main.
 
 We still cannot ask a question and get a Mamba-3 answer grounded in CDS code. The embed script has not been run on a corpus. Prompting, eval, and the app are still stubs.
 
-Weighted total from the step table is 66.3%. Retrieved chunks are not yet fed to Mamba-3.
+Weighted total from the step table is 68.3%. Retrieved chunks are not yet fed to Mamba-3.
 
 ## Steps
 
@@ -33,7 +38,7 @@ Weights are the share of a functional assistant (question in, cited Mamba-3 answ
 
 | Step | What | Status | Done | Weight |
 |---|---|---|---|---|
-| Model | Mamba-3 load and generate | Partial | 80% | 20 |
+| Model | Mamba-3 load and generate | Partial | 90% | 20 |
 | 2 | Postgres + pgvector schema | Partial, local only | 70% | 5 |
 | 3–4 | Ingest: crawl, filter, scan, chunk | Done | 90% | 18 |
 | 5 | Embed and store | Partial, local only | 80% | 17 |
@@ -43,7 +48,7 @@ Weights are the share of a functional assistant (question in, cited Mamba-3 answ
 | 9 | App: `/ask` + chat page | Not started | 0% | 5 |
 | 10 | 50-question eval | Not started | 0% | 5 |
 
-### Model — Mamba-3 load and generate (80%)
+### Model — Mamba-3 load and generate (90%)
 
 On main.
 
@@ -52,7 +57,8 @@ On main.
 - CLI: `uv run python -m mamba3.generate --model siso-187m --prompt "..."`.
 - Tests compare the torch port to the upstream recurrence (`tests/test_mamba3_torch.py`). The slow suite downloads `siso-187m`.
 - Laptop measurement already in the root README: about 22 tok/s (187M) and 28 tok/s (443M) on an M5, MPS, fp32. Python perplexity about 102 and 77. Checkpoints are FineWeb-Edu web text, so code answers will be weak until a domain-adaptive training step.
-- Official CUDA extra has not been run on the cluster.
+- Official CUDA smoke, continued pretraining, and checkpoint reload passed on a Runpod RTX 4090 on 2026-12-03. The trained starting point was `state-spaces/mamba3-siso-443m`, whose config says `ssm_cfg.layer="Mamba3"` and `is_mimo=false`; it is not a Mamba-2 checkpoint. Held-out code perplexity improved from 52.08 to 27.25 after CPT, while the citation SFT remains incomplete for explanation quality.
+- Official-backend `generate` still failed on the pod with a shape error; torch-backend generation produced text. That parser/backend issue remains separate from the checkpoint's architecture.
 
 ### Step 2 — Postgres schema (70%, local only)
 

@@ -168,3 +168,22 @@ If 187M clears the perplexity gate and the citation check, repeat steps 4 throug
 ## What this plan does not build
 
 A trainer on the laptop. A LoRA CPT run. A fine-tune of the Qwen embedder or reranker. A new tokenizer. A context length above 2048. MIMO. Training on the eval repos. A change to BM25, fusion, or the reranker.
+
+## Run record — 2026-12-03, `siso-443m`
+
+The run started from `state-spaces/mamba3-siso-443m`, not a Mamba-2 checkpoint. Its config reports `d_model=1024`, `n_layer=24`, `ssm_cfg={"layer": "Mamba3", "is_mimo": false}`, and `attn_layer_idx=[]`. The training path used `mamba_ssm` 2.3.2.post1 on an RTX 4090, with batch size 2 at sequence length 2048 and `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. Throughput was about 21.5k tokens/sec. A pod environment issue in the Tilelang import chain had to be widened from `except ImportError` to `except Exception`; training used the SISO Triton path, not the MIMO Tilelang path.
+
+The code corpus was prepared from `codeparrot/codeparrot-clean`, excluding `file-000000000021.json.gz`, `file-000000000029.json.gz`, `file-000000000045.json.gz`, and `file-000000000053.json.gz`. Training packed 75,001,856 tokens; the holdout packed 3,000,320 tokens from different clean shards.
+
+| Measurement | Result |
+|---|---|
+| Holdout perplexity, base checkpoint | 52.08 (loss 3.953, 614,100 tokens) |
+| Continued pretraining | 60M-token budget, 3,663 optimizer steps |
+| Holdout perplexity after CPT | 27.25 (loss 3.305) |
+| Citation SFT, second pass | 48 examples, 30 epochs, lr 1e-5, 1,440 steps |
+| Holdout perplexity after SFT | 29.39 (loss 3.381) |
+| Explanation sample | Citation marker `[1]` recovered; explanation content remained templated and repetitive |
+
+Interpretation: continued pretraining produced a genuine code-modeling gain and passed the perplexity gate. The 48-example citation SFT was too small and too templated to teach reliable explanations. Do not ship answers from that checkpoint alone. The next step is a manually reviewed, held-out CDS explanation set, starting from `/workspace/ckpts/cpt/last` rather than the weaker SFT checkpoint.
+
+The pod spent about 4.7 hours at $0.89/hour (about $4.17), exceeding the 2–3-hour target despite staying below the $10 cap.

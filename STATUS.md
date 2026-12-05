@@ -12,6 +12,7 @@ Baseline for the Mamba-3 RAG assistant. Update this file when a step moves, and 
 
 ## Changelog
 
+- **2026-12-05** — Merged `origin/main` (PR #11 RAG inference integration) into `boss_ranker`. Keeps hybrid+rerank `retrieve()`. Adds `inference/demo_rag.py`, `inference/rag_prompt.py`, and a retrieve-contract `/generate` on `inference/prototype_server.py`. Steps 7–8 move from stubs toward a working retrieve→prompt→generate path on this branch.
 - **2026-12-03** — First 443M code-adaptation run completed on Runpod RTX 4090 Secure Cloud. The starting checkpoint was verified as Mamba-3 SISO, not Mamba-2: `state-spaces/mamba3-siso-443m`, with `ssm_cfg.layer="Mamba3"`, `is_mimo=false`, `d_model=1024`, and 24 layers. Code perplexity on a 614k-token held-out slice fell from 52.08 to 27.25 after continued pretraining, so the checkpoint is meaningfully better at modeling code. The citation SFT learned citation format but not reliable explanations; do not treat the resulting answers as user-ready yet. Run details are in `mamba3/FINETUNE.md`.
 - **2026-11-09** — v2 rerank is implemented locally on `boss_ranker`. `retrieve()` rescores the top 20 hybrid hits with `Qwen/Qwen3-Reranker-0.6B`. `score` is the probability of yes, and `timing_ms.rerank` is that stage. Step 6 moves from 67% to 100%. Weighted total recomputed from the step table is 66.3%. Not on main.
 - **2026-11-08** — v1 hybrid retrieval is implemented locally on `boss_ranker`: in-process BM25 and exact cosine, up to 50 each, merged with reciprocal rank fusion (rank constant 60). `index/embed.py` fills `chunks.embedding` and `embedding_model` with `Qwen/Qwen3-Embedding-0.6B` (1024-d). Query text uses the instruction wrapper; documents are stored chunk text. Null embeddings stay on the keyword list. v2 rerank is not started. Step 5 moves from 25% to 80%. Step 6 moves from 33% to 67%. Weighted total recomputed from the step table is 61.4%. Not on main.
@@ -43,8 +44,8 @@ Weights are the share of a functional assistant (question in, cited Mamba-3 answ
 | 3–4 | Ingest: crawl, filter, scan, chunk | Done | 90% | 18 |
 | 5 | Embed and store | Partial, local only | 80% | 17 |
 | 6 | `retrieve()`: BM25, then hybrid, then rerank | Partial, local only | 100% | 15 |
-| 7 | `/generate` around Mamba-3 | Not started | 15% | 10 |
-| 8 | Prompt + citation mapping | Not started | 10% | 5 |
+| 7 | `/generate` around Mamba-3 | Partial, local only | 70% | 10 |
+| 8 | Prompt + citation mapping | Partial, local only | 60% | 5 |
 | 9 | App: `/ask` + chat page | Not started | 0% | 5 |
 | 10 | 50-question eval | Not started | 0% | 5 |
 

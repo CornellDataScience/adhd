@@ -170,7 +170,36 @@ def test_run_ask_returns_sources_only_when_generation_collapses():
     )
     assert out["generation_status"] == "collapsed"
     assert "reliable answer" in out["answer"].lower()
+    assert "geometry of the geometry" in out["raw_answer"]
     assert out["sources"][0]["path"] == "mamba3/__init__.py"
+
+
+def test_run_ask_can_disable_collapse_gate():
+    def retrieve_fn(question, k=4, repos=None, **kwargs):
+        return {"question": question, "results": [_result()], "timing_ms": TIMING}
+
+    junk = ("the geometry of the geometry of the geometry of the geometry of the geometry of the geometry " * 4)
+
+    def generate_fn(question, results, timing_ms):
+        return {
+            "answer": junk,
+            "model": "siso-443m",
+            "generation_latency_ms": 9.0,
+            "output_tokens": 40,
+            "tokens_per_second": 10.0,
+        }
+
+    out = run_ask(
+        "What is geometry dash?",
+        repos=["CornellDataScience/adhd"],
+        retrieve_fn=retrieve_fn,
+        generate_fn=generate_fn,
+        collapse_gate=False,
+    )
+    assert out["generation_status"] == "collapsed"
+    assert out["answer"] == junk
+    assert out["raw_answer"] == junk
+    assert "gate off" in (out.get("detail") or "").lower()
 
 
 def test_ask_route_uses_repo_filter(monkeypatch):

@@ -24,4 +24,12 @@ body{overflow:hidden}body>.topbar,body>.menu,body>main{display:none}.cds-project
 .demo-chat .model-picker{display:flex;gap:14px;padding:10px 24px 0;font:300 12px Helvetica,Arial,sans-serif;color:#c5ced6}
 .demo-chat .model-picker label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .demo-chat .model-picker input{accent-color:#fff}
+.demo-chat .gate-picker{padding:8px 24px 0}
+.demo-chat .gate-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;font:300 12px Helvetica,Arial,sans-serif;color:#c5ced6;user-select:none}
+.demo-chat .gate-toggle input{position:absolute;opacity:0;width:0;height:0}
+.demo-chat .gate-switch{position:relative;width:34px;height:18px;background:#4a5056;border-radius:999px;flex:none;transition:background .15s ease}
+.demo-chat .gate-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .15s ease}
+.demo-chat .gate-toggle input:checked + .gate-switch{background:#5f8f6b}
+.demo-chat .gate-toggle input:checked + .gate-switch::after{transform:translateX(16px)}
+.demo-chat .gate-toggle input:focus-visible + .gate-switch{outline:1px solid #fff;outline-offset:2px}
 .demo-chat .model-tag{margin-top:8px;color:#9aa3ad;font:300 11px/1.4 Helvetica,Arial,sans-serif}

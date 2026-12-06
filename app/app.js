@@ -9,11 +9,11 @@ const API_BASE = (
   window.ADHD_API_BASE
   || new URLSearchParams(location.search).get('api')
   || localStorage.getItem('adhd_api_base')
-  || 'https://tt61jtc8v2dksq-8000.proxy.runpod.net'
+  || 'https://qrbaptktwlk51m-8000.proxy.runpod.net'
 ).replace(/\/$/, '');
 const demoStyles = document.createElement('link');
 demoStyles.rel = 'stylesheet';
-demoStyles.href = './demo.css?v=20261206-dual';
+demoStyles.href = './demo.css?v=20261206-gate';
 document.head.append(demoStyles);
 // Embed the live project archive so the demo keeps the actual CDS project page.
 const projectsFrame = document.createElement('iframe');
@@ -63,6 +63,24 @@ function selectedGenerator() {
   const picked = assistant.querySelector('input[name="generator"]:checked');
   return (picked && picked.value) || 'mamba';
 }
+const gateBar = document.createElement('div');
+gateBar.className = 'gate-picker';
+const gateOn = localStorage.getItem('adhd_collapse_gate') !== '0';
+gateBar.innerHTML = `
+  <label class="gate-toggle">
+    <input type="checkbox" id="collapse-gate" ${gateOn ? 'checked' : ''}>
+    <span class="gate-switch" aria-hidden="true"></span>
+    <span class="gate-label">Hide collapsed answers</span>
+  </label>
+`;
+assistant.insertBefore(gateBar, assistant.querySelector('.assistant-panel') || conversation.parentElement);
+const collapseGateInput = gateBar.querySelector('#collapse-gate');
+collapseGateInput.addEventListener('change', () => {
+  localStorage.setItem('adhd_collapse_gate', collapseGateInput.checked ? '1' : '0');
+});
+function collapseGateEnabled() {
+  return collapseGateInput.checked;
+}
 document.querySelector('#menu-toggle').addEventListener('click', () => document.querySelector('#menu').classList.toggle('open'));
 document.querySelector('#search-toggle').addEventListener('click', () => document.querySelector('#prompt').focus());
 
@@ -93,7 +111,9 @@ function statusNote(data) {
       : data.generation_status === 'generation_error'
         ? 'Generation failed; showing retrieved sources'
         : data.generation_status === 'collapsed'
-          ? 'Model answer looked unreliable; showing retrieved sources'
+          ? (data.raw_answer && data.answer === data.raw_answer
+            ? 'Collapse gate off — showing raw model text'
+            : 'Model answer looked unreliable; showing retrieved sources')
         : '';
   if (!label) return '';
   return `<div class="status-note">${escapeHtml(label)}</div>`;
@@ -132,7 +152,13 @@ async function ask(question) {
   try {
     const response = await fetch(`${API_BASE}/ask`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({question, k: 3, max_new_tokens: 64, generator: selectedGenerator()})
+      body: JSON.stringify({
+        question,
+        k: 3,
+        max_new_tokens: 64,
+        generator: selectedGenerator(),
+        collapse_gate: collapseGateEnabled(),
+      })
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));

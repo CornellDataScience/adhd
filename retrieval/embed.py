@@ -9,7 +9,9 @@ from collections.abc import Sequence
 
 MODEL_ID = "Qwen/Qwen3-Embedding-0.6B"
 DIMENSIONS = 1024
-MAX_LENGTH = 8192
+# Chunker targets 200–350 tokens; 1024 leaves headroom without padding every
+# batch out toward the model's 8192 context (which OOMs MPS and crawls on CPU).
+MAX_LENGTH = 1024
 TASK = (
     "Given a natural language question about a code repository, "
     "retrieve the code or documentation chunk that answers it"
@@ -68,8 +70,13 @@ def _load():
 
 
 def _device() -> str:
+    import os
+
     import torch
 
+    forced = os.environ.get("EMBED_DEVICE", "").strip().lower()
+    if forced in {"cpu", "cuda", "mps"}:
+        return forced
     if torch.cuda.is_available():
         return "cuda"
     mps = getattr(torch.backends, "mps", None)

@@ -4,9 +4,16 @@ form.querySelector('button').innerHTML = sendIcon;
 form.querySelector('button').setAttribute('aria-label', 'Send message');
 const prompt = document.querySelector('#prompt');
 const conversation = document.querySelector('#conversation');
+// Inference runs on the Runpod CPT pod. Override with ?api=... or localStorage adhd_api_base.
+const API_BASE = (
+  window.ADHD_API_BASE
+  || new URLSearchParams(location.search).get('api')
+  || localStorage.getItem('adhd_api_base')
+  || 'https://tt61jtc8v2dksq-8000.proxy.runpod.net'
+).replace(/\/$/, '');
 const demoStyles = document.createElement('link');
 demoStyles.rel = 'stylesheet';
-demoStyles.href = './demo.css?v=20261122-14';
+demoStyles.href = './demo.css?v=20261206-dual';
 document.head.append(demoStyles);
 // Embed the live project archive so the demo keeps the actual CDS project page.
 const projectsFrame = document.createElement('iframe');
@@ -34,26 +41,75 @@ function toggleChat(open) {
 }
 launcher.addEventListener('click', () => toggleChat(!assistant.classList.contains('chat-open')));
 closeChat.addEventListener('click', () => toggleChat(false));
-assistant.querySelector('.panel-note').textContent = 'Demo: responses use the model endpoint. Repository retrieval is not connected yet.';
-assistant.querySelector('.mono').textContent = 'MODEL DEMO';
+assistant.querySelector('.panel-note').textContent = 'Same RAG retrieve → prompt for both models; only the generator changes.';
+assistant.querySelector('.mono').textContent = 'RAG / CPT vs CodeGen';
 assistant.querySelector('.assistant-heading').hidden = true;
 assistant.querySelector('.panel-top').hidden = true;
 assistant.querySelector('.chips').hidden = true;
-assistant.querySelector('.panel-note').hidden = true;
+assistant.querySelector('.panel-note').hidden = false;
 conversation.replaceChildren();
 const chatTitle = document.createElement('div');
 chatTitle.className = 'simple-chat-title';
 chatTitle.textContent = 'Ask CDS';
 assistant.insertBefore(chatTitle, closeChat);
+const modelBar = document.createElement('div');
+modelBar.className = 'model-picker';
+modelBar.innerHTML = `
+  <label><input type="radio" name="generator" value="mamba" checked> Mamba CPT</label>
+  <label><input type="radio" name="generator" value="codegen"> CodeGen-350M</label>
+`;
+assistant.insertBefore(modelBar, assistant.querySelector('.assistant-panel') || conversation.parentElement);
+function selectedGenerator() {
+  const picked = assistant.querySelector('input[name="generator"]:checked');
+  return (picked && picked.value) || 'mamba';
+}
 document.querySelector('#menu-toggle').addEventListener('click', () => document.querySelector('#menu').classList.toggle('open'));
 document.querySelector('#search-toggle').addEventListener('click', () => document.querySelector('#prompt').focus());
 
-function addMessage(text, role) {
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function sourceList(sources) {
+  if (!sources || !sources.length) return '';
+  const items = sources.map((source) => {
+    const repo = String(source.repo || '').split('/').pop();
+    const label = `[${source.rank}] ${repo}/${source.path}:${source.start_line}-${source.end_line}`;
+    const href = escapeHtml(source.source_url || '#');
+    const excerpt = source.excerpt ? `<span class="excerpt">${escapeHtml(source.excerpt)}</span>` : '';
+    return `<a class="citation" href="${href}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>${excerpt}`;
+  }).join('');
+  return `<div class="citations">${items}</div>`;
+}
+
+function statusNote(data) {
+  if (!data || data.generation_status === 'generated') return '';
+  const label = data.generation_status === 'model_not_ready'
+    ? 'Retrieval only — generator still loading on the pod'
+    : data.generation_status === 'no_results'
+      ? 'No matching chunks in the demo repos'
+      : data.generation_status === 'generation_error'
+        ? 'Generation failed; showing retrieved sources'
+        : data.generation_status === 'collapsed'
+          ? 'Model answer looked unreliable; showing retrieved sources'
+        : '';
+  if (!label) return '';
+  return `<div class="status-note">${escapeHtml(label)}</div>`;
+}
+
+function modelTag(data) {
+  if (!data || !data.model) return '';
+  return `<div class="model-tag">${escapeHtml(data.model)}</div>`;
+}
+
+function addMessage(text, role, sources, data) {
   const item = document.createElement('div');
   item.className = `message ${role === 'user' ? 'user-message' : 'assistant-message'}`;
   item.innerHTML = role === 'user'
-    ? `<div><div class="message-meta">YOU <span>NOW</span></div><p>${text.replace(/</g, '&lt;')}</p></div>`
-    : `<div class="avatar">C</div><div><div class="message-meta">CDS ASSISTANT <span>NOW</span></div><p>${text.replace(/</g, '&lt;')}</p><div class="citation">↳ Connect /generate to show grounded answers</div></div>`;
+    ? `<div><div class="message-meta">YOU <span>NOW</span></div><p>${escapeHtml(text)}</p></div>`
+    : `<div class="avatar">C</div><div><div class="message-meta">CDS ASSISTANT <span>NOW</span></div><p>${escapeHtml(text)}</p>${modelTag(data)}${statusNote(data)}${sourceList(sources)}</div>`;
   conversation.appendChild(item);
   conversation.scrollTop = conversation.scrollHeight;
 }
@@ -68,26 +124,32 @@ async function ask(question) {
   const thinking = document.createElement('div');
   thinking.className = 'thinking';
   thinking.setAttribute('role', 'status');
-  thinking.setAttribute('aria-label', 'Generating response');
+  thinking.setAttribute('aria-label', 'Searching repositories');
   thinking.innerHTML = '<span></span><span></span><span></span>';
   conversation.append(thinking);
   conversation.scrollTop = conversation.scrollHeight;
   prompt.value = '';
   try {
-    const response = await fetch('http://127.0.0.1:8000/generate', {
+    const response = await fetch(`${API_BASE}/ask`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({prompt: question, max_new_tokens: 96})
+      body: JSON.stringify({question, k: 3, max_new_tokens: 64, generator: selectedGenerator()})
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Model request failed');
+      const error = await response.json().catch(() => ({}));
+      const detail = error.detail;
+      const message = typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => item.msg || JSON.stringify(item)).join('; ')
+          : (detail ? JSON.stringify(detail) : `Ask request failed (${response.status})`);
+      throw new Error(message);
     }
     const data = await response.json();
     thinking.remove();
-    addMessage(data.answer || 'The model returned an empty answer.', 'assistant');
+    addMessage(data.answer || 'The server returned an empty answer.', 'assistant', data.sources, data);
   } catch (error) {
     thinking.remove();
-    addMessage(error instanceof TypeError ? 'Cannot reach the model server. Please check that it is running on port 8000.' : error.message, 'assistant');
+    addMessage(error instanceof TypeError ? `Cannot reach the inference API at ${API_BASE}.` : error.message, 'assistant');
   } finally {
     thinking.remove();
     send.disabled = false;

@@ -365,16 +365,32 @@ class Mamba3LMHeadModel(nn.Module):
         return self.lm_head(hidden), states
 
     @torch.inference_mode()
-    def generate(self, input_ids, max_length, top_k=1, top_p=0.0, temperature=1.0, eos_token_id=None):
+    def generate(
+        self,
+        input_ids,
+        max_length,
+        top_k=1,
+        top_p=0.0,
+        temperature=1.0,
+        repetition_penalty=1.0,
+        eos_token_id=None,
+    ):
         """Same sampling semantics as ``mamba_ssm``'s ``generate``: top_k=1 is greedy,
-        top_k=0 disables top-k, top_p=0 disables nucleus sampling. Returns (batch, <= max_length)."""
+        top_k=0 disables top-k, top_p=0 disables nucleus sampling. Returns (batch, <= max_length).
+
+        ``repetition_penalty`` > 1.0 down-weights tokens already present in the sequence
+        (HuggingFace-style)."""
         logits, states = self(input_ids, num_last_tokens=1)
         logits = logits[:, -1]
         sequences = [input_ids]
+        generated = input_ids
         done = torch.zeros(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
         for _ in range(max_length - input_ids.shape[1]):
-            token = _sample(logits[:, : self.config["vocab_size"]].float(), top_k, top_p, temperature)
+            step_logits = logits[:, : self.config["vocab_size"]].float()
+            step_logits = _apply_repetition_penalty(step_logits, generated, repetition_penalty)
+            token = _sample(step_logits, top_k, top_p, temperature)
             sequences.append(token[:, None])
+            generated = torch.cat([generated, token[:, None]], dim=1)
             if eos_token_id is not None:
                 done |= token == eos_token_id
                 if done.all():
@@ -392,6 +408,21 @@ class Mamba3LMHeadModel(nn.Module):
             model.lm_head.weight = model.backbone.embedding.weight
         model.to(device=device, dtype=dtype)
         return model.eval()
+
+
+def _apply_repetition_penalty(logits, prev_ids, penalty):
+    """HuggingFace-style repetition penalty over tokens already in ``prev_ids``."""
+    if penalty is None or abs(penalty - 1.0) < 1e-6:
+        return logits
+    # Unique ids per batch row so duplicate tokens are not penalized twice.
+    for batch_idx in range(prev_ids.shape[0]):
+        for token_id in torch.unique(prev_ids[batch_idx]):
+            score = logits[batch_idx, token_id]
+            if score < 0:
+                logits[batch_idx, token_id] = score * penalty
+            else:
+                logits[batch_idx, token_id] = score / penalty
+    return logits
 
 
 def _sample(logits, top_k, top_p, temperature):

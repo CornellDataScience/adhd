@@ -1,0 +1,16 @@
+---
+description: Never run model inference or load ML models on the local Mac
+alwaysApply: true
+---
+
+# Never run local inference
+
+Do **not** run any model inference on this machine. That includes:
+
+- Loading or generating with Mamba / `mamba3` / CPT checkpoints
+- Loading Qwen embedder or reranker
+- Hitting local `uvicorn` `/ask`, `/generate`, `/generate_demo`
+- `curl`/`httpx` smoke tests against a local inference server that loads models
+- Starting `uvicorn` with `LOAD_MODEL` enabled (or default load) for “just a quick check”
+
+Verify with unit tests and fakes only. Real retrieve→generate runs happen on a GPU pod or when the user explicitly runs them themselves.

@@ -23,27 +23,57 @@ def write_embeddings(database_url: str, *, force: bool = False, batch_size: int 
     """Write 1024-d vectors. Returns how many rows were updated.
 
     By default only rows with a null embedding are embedded. ``force``
-    re-embeds every row and replaces ``embedding_model``.
+    re-embeds every row and replaces ``embedding_model``. Rows are streamed
+    from Postgres in ``batch_size`` pages so a full corpus does not need to
+    fit in memory.
     """
     if batch_size < 1:
         raise ValueError("batch_size must be at least 1")
 
     conn = psycopg.connect(database_url)
     try:
+        # After a disk-full incident Supabase can leave sessions read-only.
+        conn.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE")
+        conn.execute("SET default_transaction_read_only = off")
         register_vector(conn)
-        sql = "SELECT id, text FROM chunks"
-        if not force:
-            sql += " WHERE embedding IS NULL"
-        sql += " ORDER BY id"
         with conn.cursor() as cur:
-            cur.execute(sql)
-            rows = cur.fetchall()
-        if not rows:
+            if force:
+                cur.execute("SELECT COUNT(*) FROM chunks")
+            else:
+                cur.execute("SELECT COUNT(*) FROM chunks WHERE embedding IS NULL")
+            total = int(cur.fetchone()[0])
+        if total == 0:
             return 0
 
+        print(f"embedding {total} chunks with {MODEL_ID} (batch_size={batch_size})", flush=True)
         written = 0
-        for start in range(0, len(rows), batch_size):
-            batch = rows[start : start + batch_size]
+        last_id = ""
+        while True:
+            with conn.cursor() as cur:
+                if force:
+                    cur.execute(
+                        """
+                        SELECT id, text FROM chunks
+                        WHERE id > %s
+                        ORDER BY id
+                        LIMIT %s
+                        """,
+                        (last_id, batch_size),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT id, text FROM chunks
+                        WHERE embedding IS NULL AND id > %s
+                        ORDER BY id
+                        LIMIT %s
+                        """,
+                        (last_id, batch_size),
+                    )
+                batch = cur.fetchall()
+            if not batch:
+                break
+
             vectors = embed_documents([text for _chunk_id, text in batch])
             with conn.cursor() as cur:
                 for (chunk_id, _text), vector in zip(batch, vectors, strict=True):
@@ -59,6 +89,8 @@ def write_embeddings(database_url: str, *, force: bool = False, batch_size: int 
                     )
             conn.commit()
             written += len(batch)
+            last_id = batch[-1][0]
+            print(f"embedded {written}/{total}", flush=True)
         return written
     finally:
         conn.close()

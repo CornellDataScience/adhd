@@ -10,3 +10,6 @@ build/
 
 # local crawler output
 data/
+.env
+checkpoints/
+.claude/

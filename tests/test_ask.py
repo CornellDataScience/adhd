@@ -182,8 +182,7 @@ def test_ask_route_uses_repo_filter(monkeypatch):
         return {"question": question, "results": [_result()], "timing_ms": TIMING}
 
     monkeypatch.setattr("inference.ask._retrieve", fake_retrieve)
-    monkeypatch.setattr("inference.prototype_server.model", None)
-    monkeypatch.setattr("inference.prototype_server.tokenizer", None)
+    monkeypatch.setattr("inference.prototype_server._pick_generator", lambda _name=None: None)
 
     out = ask(AskRequest(question="How does load_model pick a backend?", repos=["CornellDataScience/adhd"]))
 
@@ -198,10 +197,11 @@ def test_ask_route_generates_when_the_model_is_loaded(monkeypatch):
         assert repos == ["CornellDataScience/adhd"]
         return {"question": question, "results": [_result()], "timing_ms": TIMING}
 
-    def fake_generate(question, results, timing_ms, max_new_tokens):
+    def fake_generate(question, results, timing_ms, max_new_tokens, generator):
         assert question.startswith("How does load_model")
         assert results[0]["chunk"]["symbol"] == "load_model"
         assert max_new_tokens == 64
+        assert generator == "mamba"
 
         class Response:
             answer = "load_model uses the torch backend [1]."
@@ -213,8 +213,7 @@ def test_ask_route_generates_when_the_model_is_loaded(monkeypatch):
         return Response()
 
     monkeypatch.setattr("inference.ask._retrieve", fake_retrieve)
-    monkeypatch.setattr("inference.prototype_server.model", object())
-    monkeypatch.setattr("inference.prototype_server.tokenizer", object())
+    monkeypatch.setattr("inference.prototype_server._pick_generator", lambda _name=None: object())
     monkeypatch.setattr("inference.prototype_server._generate_from_retrieval", fake_generate)
 
     out = ask(AskRequest(question="How does load_model pick a backend?", repos=["CornellDataScience/adhd"]))

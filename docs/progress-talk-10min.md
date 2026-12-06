@@ -112,6 +112,14 @@ style: |
   section.takeaway {
     background: #f7f5f1;
   }
+  section.dense {
+    padding: 32px 44px;
+    font-size: 20px;
+  }
+  section.dense h2 { font-size: 28px; margin-bottom: 0.25em; }
+  section.dense table { font-size: 15px; }
+  section.dense td, section.dense th { padding: 4px 8px; }
+  section.dense .muted { font-size: 15px; margin-top: 8px; }
   footer { font-size: 13px; color: #8a857c; }
 ---
 
@@ -231,6 +239,26 @@ SFT   question + chunk → short cited answer · we tried up to 304 examples
 Held-out code perplexity:   52.08 (base)  →  27.25 (after CPT)
 Same number on a second pod with the same recipe.
 </pre>
+
+---
+
+<!-- _class: dense -->
+
+## Training & stack — nitty gritty
+
+| Piece | Detail |
+|---|---|
+| **Model** | `mamba3-siso-443m` · `d_model=1024` · 24 layers · no attention · tokenizer `Llama-3.1-8B` (128k) |
+| **CPT** | CodeParrot-clean · **60M** tokens of **75M** packed · batch 2×2048, accum 4 · lr 2e-5→2e-6 cosine · **3,663** steps · full weights, bf16, **no LoRA** · ~21.5k tok/s on **RTX 4090** |
+| **CPT time / $** | ~**1.3–4.7 hr**/run · two pods · **~$5.37** total · PPL **52.08 → 27.25** (reproduced) |
+| **SFT (not shipped)** | 48 → 124 → **304** cited Q&A rows · up to 40 epochs · format `[1]` yes, comprehension no · demo uses **CPT only** |
+| **Corpus** | **119**/140 CDS repos crawled · **117** chunked · **~219k** chunks (~200–350 tok, tree-sitter + gitleaks) |
+| **DB** | Remote **Postgres + pgvector** (Supabase) · `chunks` table · `embedding vector(1024)` · load text then embed job |
+| **Embed / rerank** | Frozen **Qwen3-Embedding-0.6B** (1024-d, L2) · **Qwen3-Reranker-0.6B** · not trained by us |
+| **Retrieve** | BM25 ∪ cosine (top 50) → **RRF** → rerank top 20 → **k=3** · always filter `repos=` (full table times out) |
+| **Serve** | Runpod **A40** · CPT on volume · `/ask` = retrieve → RAG prompt → generate · collapse gate → citations |
+
+<div class="muted">We train only the generator. Embedder, reranker, and DB schema stay off-the-shelf.</div>
 
 ---
 

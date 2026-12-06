@@ -245,6 +245,22 @@ Decode harness (`inference/decode_harness.py`):
 
 ---
 
+## 11a. One-slide nitty gritty (ops cheat sheet)
+
+| Piece | Detail |
+|---|---|
+| **Model** | `mamba3-siso-443m` · `d_model=1024` · 24 layers · no attention · tokenizer `Llama-3.1-8B` (128k) |
+| **CPT** | CodeParrot-clean · **60M** of **75M** packed tokens · batch 2×2048, accum 4 · lr 2e-5→2e-6 cosine · **3,663** steps · full weights, bf16, **no LoRA** · ~21.5k tok/s on **RTX 4090** |
+| **CPT time / $** | ~**1.3–4.7 hr**/run · two pods · **~$5.37** total · PPL **52.08 → 27.25** (reproduced) |
+| **SFT (not shipped)** | 48 → 124 → **304** cited Q&A rows · up to 40 epochs · format yes, comprehension no · demo = **CPT only** |
+| **Corpus** | **119**/140 CDS repos crawled · **117** chunked · **~219k** chunks (~200–350 tok, tree-sitter + gitleaks) |
+| **DB** | Remote **Postgres + pgvector** (Supabase) · `embedding vector(1024)` · load text then embed |
+| **Embed / rerank** | Frozen **Qwen3-Embedding-0.6B** · **Qwen3-Reranker-0.6B** · not trained by us |
+| **Retrieve** | BM25 ∪ cosine → **RRF** → rerank top 20 → **k=3** · always `repos=` filter |
+| **Serve** | Runpod **A40** · `/ask` retrieve → prompt → generate · collapse gate → citations |
+
+---
+
 ## 11. Training the generator (only trainable piece)
 
 ```text

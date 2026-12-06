@@ -1,0 +1,101 @@
+{
+  "question": "How does load_model pick a backend?",
+  "embedding": {
+    "model": "Qwen/Qwen3-Embedding-0.6B",
+    "dimensions": 1024,
+    "stored_on_row": {
+      "id": "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93",
+      "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+      "embedding_first_8": [0.021, -0.008, 0.014, 0.003, -0.019, 0.011, 0.006, -0.002]
+    },
+    "query_text": "Instruct: Given a natural language question about a code repository, retrieve the code or documentation chunk that answers it\nQuery:How does load_model pick a backend?"
+  },
+  "ranking": {
+    "bm25_ids_best_first": [
+      "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c",
+      "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93"
+    ],
+    "cosine_ids_best_first": [
+      "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93",
+      "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c"
+    ],
+    "rrf": [
+      {
+        "id": "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c",
+        "bm25_rank": 1,
+        "cosine_rank": 2,
+        "score": 0.032522
+      },
+      {
+        "id": "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93",
+        "bm25_rank": 3,
+        "cosine_rank": 1,
+        "score": 0.032266
+      },
+      {
+        "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+        "bm25_rank": 2,
+        "cosine_rank": null,
+        "score": 0.016129
+      }
+    ]
+  },
+  "reranking": {
+    "model": "Qwen/Qwen3-Reranker-0.6B",
+    "chunk_ids_in_fusion_order": [
+      "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c",
+      "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93",
+      "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+    ],
+    "yes_probability": [0.37, 0.91, 0.08]
+  },
+  "retrieve_response": {
+    "question": "How does load_model pick a backend?",
+    "results": [
+      {
+        "rank": 1,
+        "score": 0.91,
+        "chunk": {
+          "id": "3f1c9a0d6b2e4f8a7c5d1e9b0a3f6c2d8e4b7a1f5c9d3e6b0a2f4c8d1e7b5a93",
+          "repo": "CornellDataScience/adhd",
+          "path": "mamba3/__init__.py",
+          "start_line": 30,
+          "end_line": 47,
+          "symbol": "load_model",
+          "language": "python",
+          "kind": "code",
+          "commit_sha": "08ae662c0b5f2b7e3d4a9c1e6f8b0d2a4c6e8f01",
+          "source_url": "https://github.com/CornellDataScience/adhd/blob/08ae662c0b5f2b7e3d4a9c1e6f8b0d2a4c6e8f01/mamba3/__init__.py#L30-L47",
+          "file_hash": "9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f2a4c6e8b0d1f3a5c7e9b2d",
+          "token_count": 212,
+          "text": "# CornellDataScience/adhd mamba3/__init__.py:30-47 load_model\ndef load_model(model_id, backend=\"auto\", device=None, dtype=None):\n    ..."
+        }
+      },
+      {
+        "rank": 2,
+        "score": 0.37,
+        "chunk": {
+          "id": "c0ffee00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c",
+          "repo": "CornellDataScience/adhd",
+          "path": "README.md",
+          "start_line": 1,
+          "end_line": 8,
+          "symbol": null,
+          "language": "markdown",
+          "kind": "readme",
+          "commit_sha": "08ae662c0b5f2b7e3d4a9c1e6f8b0d2a4c6e8f01",
+          "source_url": "https://github.com/CornellDataScience/adhd/blob/08ae662c0b5f2b7e3d4a9c1e6f8b0d2a4c6e8f01/README.md#L1-L8",
+          "file_hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "token_count": 40,
+          "text": "# CornellDataScience/adhd README.md:1-8\n# adhd\n\nCDS research project.\n"
+        }
+      }
+    ],
+    "timing_ms": {
+      "embed": 18.2,
+      "search": 41.7,
+      "rerank": 236.0
+    }
+  }
+}

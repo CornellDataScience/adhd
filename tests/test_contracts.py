@@ -57,6 +57,26 @@ def test_chunk_rejects_bad_records():
     assert not v.is_valid(missing)
 
 
+def test_stage_examples_end_at_the_retrieve_contract():
+    documented = json.loads((CONTRACTS / "examples.json").read_text())
+    response = documented["retrieve_response"]
+    validator("retrieve.schema.json", "response").validate(response)
+    assert response == examples("retrieve.schema.json", "response")[0]
+    scores = dict(
+        zip(
+            documented["reranking"]["chunk_ids_in_fusion_order"],
+            documented["reranking"]["yes_probability"],
+            strict=True,
+        )
+    )
+    assert [hit["score"] for hit in response["results"]] == [scores[hit["chunk"]["id"]] for hit in response["results"]]
+    for hit in documented["ranking"]["rrf"]:
+        score = 1 / (60 + hit["bm25_rank"])
+        if hit["cosine_rank"] is not None:
+            score += 1 / (60 + hit["cosine_rank"])
+        assert hit["score"] == pytest.approx(score, abs=1e-6)
+
+
 def test_sample_chunks_match_schema():
     v = validator("chunk.schema.json")
     lines = (CONTRACTS.parent / "samples" / "chunks.jsonl").read_text().splitlines()

@@ -3,7 +3,7 @@
 End-to-end CDS RAG demonstration.
 
 Flow:
-Question -> BM25 retrieval -> FastAPI -> Mamba-3 -> Answer
+Question -> retrieve() (hybrid + rerank) -> FastAPI -> Mamba-3 -> Answer
 """
 
 import json
@@ -50,14 +50,14 @@ def main():
     # 2. Load sample documents
     chunks = load_chunks()
 
-    # 3. Run your teammate's actual BM25 retrieval
+    # 3. Run retrieve() (BM25 + embedding hybrid + Qwen rerank)
     retrieved = retrieve(
         question=question,
         k=2,
         chunks=chunks,
     )
 
-    print("\n=== BM25 RETRIEVAL ===")
+    print("\n=== RETRIEVAL ===")
 
     results = retrieved["results"]
 

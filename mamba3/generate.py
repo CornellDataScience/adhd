@@ -22,6 +22,12 @@ def main():
     parser.add_argument("--top-k", type=int, default=1, help="1 = greedy, 0 = no top-k limit")
     parser.add_argument("--top-p", type=float, default=0.0, help="0 = disabled")
     parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument(
+        "--repetition-penalty",
+        type=float,
+        default=1.0,
+        help=">1.0 down-weights tokens already in the sequence",
+    )
     parser.add_argument("--backend", choices=["auto", "official", "torch"], default="auto")
     parser.add_argument("--device", default=None, help="Defaults to cuda / mps / cpu")
     parser.add_argument("--dtype", choices=list(DTYPES), default=None)
@@ -41,6 +47,7 @@ def main():
         top_k=args.top_k,
         top_p=args.top_p,
         temperature=args.temperature,
+        repetition_penalty=args.repetition_penalty,
     )
     elapsed = time.perf_counter() - t0
     new_tokens = out.shape[1] - input_ids.shape[1]

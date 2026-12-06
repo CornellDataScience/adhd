@@ -84,12 +84,17 @@ def run_ask(
     repos: list[str] | None = None,
     retrieve_fn: Callable[..., dict] | None = None,
     generate_fn: Callable[..., dict] | None = None,
+    collapse_gate: bool = True,
 ) -> dict[str, Any]:
     """Retrieve with a repo filter, then generate from that context when possible.
 
     ``generate_fn`` receives ``(question, results, timing_ms)`` and returns the
     generate-response fields (``answer``, ``model``, latency, token counts).
     When it is omitted, the response is retrieval-only and still includes sources.
+
+    ``collapse_gate`` (default True) replaces stuttery / off-topic LM text with a
+    sources-only message. Set False to keep the raw generation while still
+    marking ``generation_status`` as ``collapsed``.
     """
     question = question.strip()
     if not question:
@@ -154,9 +159,14 @@ def run_ask(
     payload["tokens_per_second"] = generated.get("tokens_per_second")
 
     if _answer_collapsed(answer, question):
-        payload["answer"] = _collapsed_answer(len(sources))
+        payload["raw_answer"] = answer
         payload["generation_status"] = "collapsed"
-        payload["detail"] = "generator output looked collapsed; returning sources only"
+        if collapse_gate:
+            payload["answer"] = _collapsed_answer(len(sources))
+            payload["detail"] = "generator output looked collapsed; returning sources only"
+        else:
+            payload["answer"] = answer
+            payload["detail"] = "collapse gate off; showing raw generator output"
         return payload
 
     payload["answer"] = answer

@@ -383,6 +383,7 @@ class AskRequest(BaseModel):
     repos: list[str] | None = None
     max_new_tokens: int = Field(default=64, ge=1, le=256)
     generator: Literal["mamba", "codegen"] = "mamba"
+    collapse_gate: bool = True
 
     model_config = {"extra": "forbid"}
 
@@ -418,6 +419,7 @@ class AskResponse(BaseModel):
     output_tokens: int | None = None
     tokens_per_second: float | None = None
     detail: str | None = None
+    raw_answer: str | None = None
 
 
 def _generate_from_retrieval(
@@ -485,6 +487,7 @@ def ask(request: AskRequest):
             k=request.k,
             repos=repos,
             generate_fn=generate_fn if ready else None,
+            collapse_gate=request.collapse_gate,
         )
     except Exception as exc:
         print(f"Retrieval failed: {public_error(exc)}")

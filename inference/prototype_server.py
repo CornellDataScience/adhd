@@ -9,6 +9,7 @@ from typing import Literal
 
 import torch
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from transformers import AutoTokenizer
 
@@ -168,6 +169,12 @@ app = FastAPI(
     ),
     version="0.1.0",
     lifespan=lifespan,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:3001", "http://localhost:3001"],
+    allow_methods=["POST", "GET"],
+    allow_headers=["Content-Type"],
 )
 
 
